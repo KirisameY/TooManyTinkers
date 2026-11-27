@@ -20,6 +20,11 @@ public class TmtConfig {
     // <editor-fold desc="Define">
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
+    private static final ForgeConfigSpec.ConfigValue<Boolean> OCULUS_WARNING_DISABLED = BUILDER
+            .comment("If true, TmT will not display the Oculus compatibility warning pop-up when game launches.")
+            .comment("禁用 Oculus 警告窗口，若为 true，在遊戲啓動時將不會因加載了 Oculus 彈出兼容性警告彈窗")
+            .define("disable_oculus_warning", false);
+
     private static final ForgeConfigSpec.ConfigValue<Boolean> VANILLA_INJECT_DISABLED = BUILDER
             .comment("If true, TmT will not replace render mode of vanilla TiC tools, parts and worn armor")
             .comment("禁用原版注入，若为 true，TmT 将不会替换原版匠魂工具、部件和穿戴盔甲的渲染方式")
@@ -67,9 +72,11 @@ public class TmtConfig {
     // <editor-fold desc="Props">
 
     @Getter private static boolean vanillaInjectDisabled = false;
+    @Getter private static boolean oculusWarningDisabled = false;
 
     private static void parseVanillaInject() {
         vanillaInjectDisabled = VANILLA_INJECT_DISABLED.get();
+        oculusWarningDisabled = OCULUS_WARNING_DISABLED.get();
     }
 
     private static void parseExcludes() {

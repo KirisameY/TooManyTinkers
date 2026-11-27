@@ -45,15 +45,21 @@ public class TooManyTinkers {
         // Some common setup code
         LOGGER.info("Tooooooo Many Tinkers: Common Setup");
 
-        if (ModList.get().isLoaded("oculus")) {
+        if (ModList.get().isLoaded("oculus") && !TmtConfig.isOculusWarningDisabled()) {
             JOptionPane.showMessageDialog(null,
-                    "警告：Too many Tinkers 在加载了自定义光影包时可能出现兼容性问题。" +
-                            "如果发现匠魂工具渲染异常，请考虑在配置中禁用 Too many Tinkers 的原版注入功能并重启游戏。\n" +
-                            "Warning: Too many Tinkers may experience compatibility issues " +
-                            "when a custom shader pack is loaded." +
-                            "If you find that the TiC tools is rendering incorrectly, " +
-                            "please consider disabling vanilla injection of Too many Tinkers in configs " +
-                            "and restart game.",
+                    """
+                            警告：Too many Tinkers 在加载了自定义光影包时可能出现兼容性问题。\
+                            如果发现匠魂工具渲染异常，请考虑在配置中禁用 Too many Tinkers 的原版注入功能并重启游戏。
+                            （将 'config/toomanytinkers-common.toml' 中的 'disable_oculus_warning' 设为 \
+                            'true' 以禁用该警告）
+                            
+                            Warning: Too many Tinkers may experience compatibility issues \
+                            when a custom shader pack is loaded.\
+                            If you find that the TiC tools is rendering incorrectly, \
+                            please consider disabling vanilla injection of Too many Tinkers in configs \
+                            and restart game.
+                            (Set 'disable_oculus_warning' in 'config/toomanytinkers-common.toml' to 'true' \
+                            to disable this warning.)""",
                     "Warning",
                     JOptionPane.WARNING_MESSAGE);
         }
