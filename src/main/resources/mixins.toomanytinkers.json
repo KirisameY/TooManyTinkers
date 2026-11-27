@@ -8,6 +8,9 @@
     "PartModelMixin",
     "ToolModelMixin"
   ],
+  "client": [
+    "MaterialArmorTextureSupplierMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

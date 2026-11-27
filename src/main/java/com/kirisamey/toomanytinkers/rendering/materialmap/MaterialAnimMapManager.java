@@ -1,6 +1,5 @@
 package com.kirisamey.toomanytinkers.rendering.materialmap;
 
-import com.ibm.icu.impl.Pair;
 import com.kirisamey.toomanytinkers.TooManyTinkers;
 import com.kirisamey.toomanytinkers.lib.ListMap;
 import com.kirisamey.toomanytinkers.rendering.materialmap.events.MaterialAnimFrameUpdatedEvent;
@@ -13,13 +12,11 @@ import lombok.RequiredArgsConstructor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.GsonHelper;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.jline.utils.Log;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -68,6 +65,12 @@ public class MaterialAnimMapManager {
 
     }
 
+    /** Returns the current frame's mapping data in ARGB order, including the initial frame. */
+    public static int getCurrentVertexColor(int animationId, boolean isLarge) {
+        if (animationId < 0 || animationId >= ANIM_INFOS.size()) return -1;
+        return ANIM_INFOS.get(animationId).getVertexColor(isLarge);
+    }
+
     // </editor-fold>
 
 
@@ -82,11 +85,11 @@ public class MaterialAnimMapManager {
 
     // <editor-fold desc="Event">
 
-    @Mod.EventBusSubscriber(modid = TooManyTinkers.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+    @Mod.EventBusSubscriber(modid = TooManyTinkers.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
     public static class EventSubscriber {
         @SubscribeEvent
         public static void OnClientTick(TickEvent.ClientTickEvent e) {
-            update();
+            if (e.phase == TickEvent.Phase.END) update();
         }
     }
 
@@ -121,18 +124,27 @@ public class MaterialAnimMapManager {
         private int currentFrame = 0;
         private int currentFrameTime = 0;
 
+        private int getVertexColor(boolean isLarge) {
+            if (frames.isEmpty()) return -1;
+            var frameIndex = meta.frames.isEmpty() ? currentFrame : meta.frames.get(currentFrame).getIndex();
+            if (frameIndex < 0 || frameIndex >= frames.size()) return -1;
+
+            var frame = frames.get(frameIndex);
+            var index = frame.is3D() ? frame.getId() + MaterialMapsManager.getUnitsFor1D() : frame.getId();
+            return TmtLookupUtils.getVertexColor(index, frame.is3D(), isLarge, frame.is32x());
+        }
+
         void update() {
+            if (frames.isEmpty()) return;
 
             currentFrameTime++;
 
-            FrameInfo newFrameInfo;
             var defaultFrameTime = meta.getDefaultFrameTime();
 
             if (meta.frames.isEmpty()) {
                 if (currentFrameTime < defaultFrameTime) return;
                 currentFrameTime = 0;
                 currentFrame = (currentFrame + 1) % frames.size();
-                newFrameInfo = frames.get(currentFrame);
             } else {
                 var frame = meta.frames.get(currentFrame);
                 int frameTime = frame.getTime(defaultFrameTime);
@@ -142,22 +154,16 @@ public class MaterialAnimMapManager {
 
                 var newFrame = meta.frames.get(currentFrame);
                 var newFrameIndex = newFrame.getIndex();
-                if (frames.size() < newFrameIndex) {
+                if (newFrameIndex < 0 || newFrameIndex >= frames.size()) {
                     LogUtils.getLogger().error("Anim Material {} have only {} frames, but frame {} required by meta",
                             ANIM_MAP.getValue(id), frames.size(), newFrameIndex);
                     MinecraftForge.EVENT_BUS.post(new MaterialAnimFrameUpdatedEvent(id, currentFrame, 0xffffffff, 0xffffffff));
                     return;
                 }
-                newFrameInfo = frames.get(newFrameIndex);
             }
 
-            var is3d = newFrameInfo.is3D();
-            var index = is3d ? newFrameInfo.getId() + MaterialMapsManager.getUnitsFor1D() : newFrameInfo.getId();
-            var is32x = newFrameInfo.is32x();
-            var color = TmtLookupUtils.getVertexColor(index, is3d, false, is32x);
-            color = TmtColorUtils.Argb2Abgr(color);
-            var largeColor = TmtLookupUtils.getVertexColor(index, is3d, true, is32x);
-            largeColor = TmtColorUtils.Argb2Abgr(largeColor);
+            var color = TmtColorUtils.Argb2Abgr(getVertexColor(false));
+            var largeColor = TmtColorUtils.Argb2Abgr(getVertexColor(true));
             MinecraftForge.EVENT_BUS.post(new MaterialAnimFrameUpdatedEvent(id, currentFrame, color, largeColor));
         }
     }

@@ -22,6 +22,7 @@ public class TmtShaders {
     // <editor-fold desc="TinkerMapping">
 
     private static ShaderInstance tinkerMappingShader;
+    private static ShaderInstance armorMappingShader;
 
     @Mod.EventBusSubscriber(modid = TooManyTinkers.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
     public static class TinkerMappingUniforms {
@@ -63,10 +64,20 @@ public class TmtShaders {
         return tinkerMappingShader;
     }
 
+    public static ShaderInstance setUpArmorMappingShader(float red, float green, float blue, float alpha) {
+        var mapSize = armorMappingShader.getUniform("MapSize");
+        if (mapSize != null) mapSize.set(
+                (float) MaterialMapTextureManager.getTexWidth() * MaterialMapTextureManager.TEX_UNIT,
+                (float) MaterialMapTextureManager.getTexHeigh() * MaterialMapTextureManager.TEX_UNIT);
+        var armorTint = armorMappingShader.getUniform("ArmorTint");
+        if (armorTint != null) armorTint.set(red, green, blue, alpha);
+        return armorMappingShader;
+    }
+
     // </editor-fold>
 
 
-    @Mod.EventBusSubscriber(modid = TooManyTinkers.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+    @Mod.EventBusSubscriber(modid = TooManyTinkers.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static class ShadersRegister {
         @SubscribeEvent
         public static void registerShaders(RegisterShadersEvent event) {
@@ -77,8 +88,14 @@ public class TmtShaders {
                                 DefaultVertexFormat.NEW_ENTITY), // 物品渲染通常使用 NEW_ENTITY 格式
                         shaderInstance -> tinkerMappingShader = shaderInstance
                 );
+                event.registerShader(new ShaderInstance(
+                                event.getResourceProvider(),
+                                ResourceLocation.fromNamespaceAndPath(TooManyTinkers.MODID, "tinker_armor_map"),
+                                DefaultVertexFormat.NEW_ENTITY),
+                        shaderInstance -> armorMappingShader = shaderInstance
+                );
             } catch (IOException e) {
-                throw new RuntimeException("Could not load shader 'tinker_map'", e);
+                throw new RuntimeException("Could not load Tinkers material mapping shaders", e);
             }
         }
     }

@@ -21,8 +21,8 @@ public class TmtConfig {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
     private static final ForgeConfigSpec.ConfigValue<Boolean> VANILLA_INJECT_DISABLED = BUILDER
-            .comment("If true, TmT will not replace render mode of vanilla TiC tools and parts")
-            .comment("禁用原版注入，若为 true，TmT 将不会替换原版匠魂工具和部件的渲染方式")
+            .comment("If true, TmT will not replace render mode of vanilla TiC tools, parts and worn armor")
+            .comment("禁用原版注入，若为 true，TmT 将不会替换原版匠魂工具、部件和穿戴盔甲的渲染方式")
             .define("disable_vanilla_inject", false);
 
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> EXCLUDE_PAIRS = BUILDER
@@ -31,6 +31,8 @@ public class TmtConfig {
             .comment("But '*%*' is not supported, please consider set disable_vanilla_inject to true")
             .comment("在这里列出要排除的 <工具部件，工具材料> 对，用一个 '%' 隔开两者")
             .comment("支持 '*' & 'modid:*' & 'modid:any/path/*' 格式作为通配符")
+            .comment("Worn armor uses texture-relative IDs, e.g. tconstruct:tinker_armor/plate/plating_armor%tconstruct:iron")
+            .comment("穿戴盔甲使用相对 textures/ 的纹理 ID，例如 tconstruct:tinker_armor/plate/plating_armor%tconstruct:iron")
             .comment("注意不支持 '*%*'，但可以考虑将 disable_vanilla_inject 设为 true")
             .defineListAllowEmpty("exclude_pairs", List.of(
                     "tconstruct:item/tool/armor/slime/helmet_skull%*",
