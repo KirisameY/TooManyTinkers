@@ -1,10 +1,12 @@
 package com.kirisamey.toomanytinkers.rendering.materialmap;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.*;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import io.vavr.Tuple;
+import io.vavr.Tuple2;
+import io.vavr.Tuple3;
+import io.vavr.collection.Stream;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import net.minecraft.resources.ResourceLocation;
@@ -17,9 +19,9 @@ import slimeknights.mantle.util.JsonHelper;
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfoLoader;
 
 import java.io.IOException;
+import java.io.InvalidClassException;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.kirisamey.toomanytinkers.rendering.materialmap.MaterialMapUpdater.*;
 
@@ -229,12 +231,26 @@ public class MaterialMapsManager {
                 return List.of();
             }
 
-            var palette = colorMapping.getAsJsonArray("palette");
-            var colorMaps = palette.asList().stream().map(p -> {
+            var palette = colorMapping.get("palette");
+            Stream<Tuple2<Integer, String>> cStr;
+            if (palette instanceof JsonArray pa) cStr = Stream.ofAll(pa.asList()).map(p -> {
                 var cm = p.getAsJsonObject();
                 var c = cm.get("color").getAsString();
                 var grey = cm.get("grey").getAsInt();
-                if (c.length() == 6) c = "ff" + c; // someone write material.json with RGB instead of ARGB, unite them
+                return Tuple.of(grey, c);
+            });
+            else if (palette instanceof JsonObject po) cStr = Stream.ofAll(po.asMap().entrySet()).map(p -> {
+                var grey = Integer.parseInt(p.getKey());
+                var c = p.getValue().getAsString();
+                return Tuple.of(grey, c);
+            });
+            else throw new JsonParseException("Invalid palette type: " + palette.getClass().getTypeName());
+
+            var colorMaps = cStr.map(t -> {
+                var grey = t._1;
+                var c = t._2;
+                if (c.length() == 6)
+                    c = "ff" + c; // someone write material.json with RGB instead of ARGB, unite them
                 var color = Integer.parseUnsignedInt(c, 16);
                 return new MatInfo.M1D.ColorMap(color, grey);
             }).collect(Collectors.toCollection(ArrayList::new));
@@ -256,7 +272,7 @@ public class MaterialMapsManager {
             LogUtils.getLogger().info("Read 1D material info {} succeed!", location);
             return List.of(mat);
         } catch (IllegalStateException | NullPointerException | UnsupportedOperationException |
-                 ClassCastException | NumberFormatException e) {
+                 ClassCastException | NumberFormatException | JsonParseException e) {
             LogUtils.getLogger().error("Failed to read 1D material generator transformer info for {}", location, e);
             return List.of();
         }
@@ -264,17 +280,49 @@ public class MaterialMapsManager {
 
     private static @NotNull List<MatInfo> getGreyToSpriteMatInfo(JsonObject transformer, ResourceLocation location, int frame) {
         try {
-            var palette = transformer.getAsJsonArray("palette");
-            var spriteMaps = palette.asList().stream().map(p -> {
+            var palette = transformer.get("palette");
+            Stream<Tuple3<Integer, String, Optional<ResourceLocation>>> tStr;
+            if (palette instanceof JsonArray pa) tStr = Stream.ofAll(pa.asList()).map(p -> {
                 var cm = p.getAsJsonObject();
                 var c = Optional.ofNullable(cm.get("color")).map(JsonElement::getAsString).orElse("ffffffff");
                 var grey = cm.get("grey").getAsInt();
                 var path = cm.get("path");
+                return Tuple.of(
+                        grey, c,
+                        Optional.ofNullable(path).map(JsonElement::getAsString).map(ResourceLocation::parse)
+                );
+            });
+            else if (palette instanceof JsonObject po) tStr = Stream.ofAll(po.asMap().entrySet()).map(p -> {
+                var grey = Integer.parseInt(p.getKey());
+                var value = p.getValue();
+                String c;
+                Optional<ResourceLocation> path;
+                if (value instanceof JsonObject vo) {
+                    c = Optional.ofNullable(vo.get("color")).map(JsonElement::getAsString).orElse("ffffffff");
+                    path = Optional.ofNullable(vo.get("path")).map(JsonElement::getAsString).map(ResourceLocation::parse);
+                } else {
+                    var str = value.getAsString();
+                    // "sprites will contain ":", no defaulting namespaces"
+                    //              -- SlimeKnights (1e335e9, GreyToSpriteTransformer.java:221)
+                    if (str.contains(":")) {
+                        path = Optional.of(ResourceLocation.parse(str));
+                        c = "ffffffff";
+                    } else {
+                        c = str;
+                        path = Optional.empty();
+                    }
+                }
+                return Tuple.of(grey, c, path);
+            });
+            else throw new JsonParseException("Invalid palette type: " + palette.getClass().getTypeName());
+
+            var spriteMaps = tStr.map(t -> {
+                var grey = t._1;
+                var c = t._2;
+                var path = t._3;
                 if (c.length() == 6) c = "ff" + c; // someone write material.json with RGB instead of ARGB, unite them
                 var color = Integer.parseUnsignedInt(c, 16);
-                Optional<ResourceLocation> tex = path == null ? Optional.empty() :
-                        Optional.ofNullable(ResourceLocation.tryParse(path.getAsString()));
-                tex = tex.map(l -> l.withPath("textures/" + l.getPath() + ".png"));
+                var tex = path.map(l -> l.withPath("textures/" + l.getPath() + ".png"));
                 return new MatInfo.M3D.SpriteMap(color, tex, grey);
             }).collect(Collectors.toCollection(ArrayList::new));
 
@@ -295,7 +343,7 @@ public class MaterialMapsManager {
             LogUtils.getLogger().info("Read 3D material info {} succeed!", location);
             return List.of(mat);
         } catch (IllegalStateException | NullPointerException | UnsupportedOperationException |
-                 ClassCastException | NumberFormatException e) {
+                 ClassCastException | NumberFormatException | JsonParseException e) {
             LogUtils.getLogger().error("Failed to read 3D material generator transformer info for {}", location, e);
             return List.of();
         }
@@ -388,7 +436,7 @@ public class MaterialMapsManager {
             return Optional.of(new MaterialAnimMapManager.FrameInfo(index, false, false));
 
         } else if (matInfo instanceof MatInfo.M3D m3) {
-            var imgs = m3.getSpriteMaps().stream().flatMap(
+            var imgs = Stream.ofAll(m3.getSpriteMaps()).flatMap(
                     s -> s.texture().flatMap(resourceManager::getResource).flatMap(res -> {
                         try (var str = res.open()) {
                             return Optional.of(Stream.of(NativeImage.read(str)));
@@ -397,7 +445,7 @@ public class MaterialMapsManager {
                         }
                     }).orElse(Stream.empty())
             ).toList();
-            var is32x = imgs.stream().anyMatch(img -> img.getWidth() >= 32 && img.getHeight() >= 32);
+            var is32x = imgs.toJavaStream().anyMatch(img -> img.getWidth() >= 32 && img.getHeight() >= 32);
             var index = tryAddMat3DMap(m3.getLocation(), is32x);
             if (is32x) for (int i = 1; i < 4; i++) {
                 var index0 = tryAddMat3DMap(m3.getLocation().withSuffix("/p_%d".formatted(i)), false);
