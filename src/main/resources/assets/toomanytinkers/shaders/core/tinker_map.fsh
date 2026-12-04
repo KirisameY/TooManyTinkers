@@ -110,7 +110,7 @@ void main() {
 
             float unitShift = (1 - f_tex16or32) * (1 - f_uv16or32) * (step(0.5, uv32.y) + step(0.5, uv32.x) * 2.);
             vec2 unit3d = unit + vec2(0., unitShift);
-            unit3d = vec2(unit3d.x + step(MapSize.y / 256., unit3d.y), mod(unit3d.y, MapSize.y / 256.));
+            unit3d = vec2(unit3d.x + step(MapSize.y / 256. - .5, unit3d.y), mod(unit3d.y, MapSize.y / 256.));
 
             float grey = originSample.r * 255.;
             vec2 inUnit = vec2(floor(grey / 16.), mod(grey, 16.));
